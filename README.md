@@ -76,7 +76,7 @@ Eight-D is an assistant. It never decides anything on its own:
   `claude mcp add --transport http eightd <url>` in Claude Code, sign in, pick your site, Accept.
   Ask "draft the problem statement for SQ-9" or "list open 8Ds". If the list is empty, open
   Apps > 8D Overview in Jira once and ask again.
-- **Video:** https://youtu.be/T9lp-VFKhn8
+- **Video:** https://youtu.be/lwNvFQvmqxk
 
 All demo data is synthetic.
 

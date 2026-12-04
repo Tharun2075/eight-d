@@ -1,5 +1,5 @@
 // Lazy chunk: the full 8D form loads only when a work item is opened on the full page.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { invoke } from '@forge/bridge';
 import Button from '@atlaskit/button/new';
 import TextArea from '@atlaskit/textarea';
@@ -9,6 +9,7 @@ import SectionMessage from '@atlaskit/section-message';
 import { SimilarCard, FiveWhyCard, CorrectiveActionsCard, ReportCard } from './Assist.jsx';
 import { Loading, ErrorMsg, Saved, ContainmentClock } from './ui.jsx';
 import { STEPS, progress, currentStep, gateProblems, SAFETY_MESSAGE } from '../../../src/lib/eightd.js';
+import { createEdits, createQueue } from '../../../src/lib/uistate.js';
 import { GateMessage, IsIsNotEditor, CausesEditor, VerificationEditor, LookAcrossEditor } from './Structured.jsx';
 
 const LABELS = {
@@ -28,20 +29,32 @@ export default function Workspace({ issueKey, onSummary }) {
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
   const base = issueKey ? { issueKey } : {};
+  // Unsaved typing is laid over every server reply; saves run one at a time.
+  const edits = useRef(createEdits()).current;
+  const queue = useRef(createQueue()).current;
+  const show = (s) => setState(edits.overlay(s));
 
   useEffect(() => {
+    edits.clear();
     invoke('getState', base).then((r) => {
       setState(r.state); setSafety(r.safety); setActive(currentStep(r.state) ?? 'D8');
       onSummary?.(r.summary ?? '');
     }).catch((e) => setError(e.message));
   }, [issueKey]);
 
-  const run = async (name, payload) => {
-    setBusy(true); setError(null);
-    try { setState((await invoke(name, { ...base, ...payload })).state); setSavedAt(new Date().toISOString()); } catch (e) { setError(e.message); } finally { setBusy(false); }
-  };
+  // lock=false for field saves: the text boxes stay enabled so typing in the next box is not lost.
+  const run = (name, payload, lock = true) => queue(async () => {
+    if (lock) setBusy(true);
+    setError(null);
+    try {
+      show((await invoke(name, { ...base, ...payload })).state);
+      if (payload?.action?.type === 'setField') edits.saved(payload.action.stepId, payload.action.field, payload.action.value);
+      setSavedAt(new Date().toISOString());
+    } catch (e) { setError(e.message); } finally { if (lock) setBusy(false); }
+  });
   const dispatch = (action) => run('dispatch', { action });
   const setData = (key, value) => dispatch({ type: 'setData', key, value });
+  const saveField = (stepId, field, value) => run('dispatch', { action: { type: 'setField', stepId, field, value } }, false);
 
   if (!state) return <div className="ed-wrap">{error ? <ErrorMsg error={error} /> : <Loading label="Loading 8D" />}</div>;
 
@@ -49,7 +62,7 @@ export default function Workspace({ issueKey, onSummary }) {
   const step = STEPS.find((s) => s.id === active);
   const data = state.steps[active];
   const approved = Boolean(data.approvedBy);
-  const setLocal = (f, v) => setState({ ...state, steps: { ...state.steps, [active]: { ...data, fields: { ...data.fields, [f]: v } } } });
+  const setLocal = (f, v) => { edits.type(active, f, v); setState((s) => edits.overlay(s)); };
 
   return (
     <div className="ed-wrap">
@@ -67,7 +80,7 @@ export default function Workspace({ issueKey, onSummary }) {
           <span>{LABELS[f] ?? f}</span>
           <TextArea value={data.fields[f]} isDisabled={approved || busy} resize="smart" minimumRows={2}
             onChange={(e) => setLocal(f, e.target.value)}
-            onBlur={(e) => dispatch({ type: 'setField', stepId: active, field: f, value: e.target.value })} />
+            onBlur={(e) => saveField(active, f, e.target.value)} />
         </label>
       ))}
       <ErrorMsg error={error} />
@@ -92,10 +105,10 @@ export default function Workspace({ issueKey, onSummary }) {
         onSave={async (v) => { await setData('lookAcross', v.lookAcross); await setData('fmeaRef', v.fmeaRef); }} />}
       {approved && <p className="ed-muted">Approved {data.approvedAt?.slice(0, 10)} by a team member.</p>}
       {['D2', 'D3', 'D4'].includes(active) && <SimilarCard base={base} />}
-      {active === 'D4' && <FiveWhyCard base={base} approved={approved} onState={setState} />}
+      {active === 'D4' && <FiveWhyCard base={base} approved={approved} onState={show} />}
       {(active === 'D5' || active === 'D6') && (
         <CorrectiveActionsCard base={base} state={state} onReopen={() => dispatch({ type: 'reopen', stepId: 'D5' })}
-          onState={() => invoke('getState', base).then((r) => setState(r.state)).catch(() => {})} />
+          onState={() => invoke('getState', base).then((r) => show(r.state)).catch(() => {})} />
       )}
       {active === 'D8' && <ReportCard base={base} state={state} />}
       <p className="ed-muted">Assistive tool: a person reviews and approves every step.</p>

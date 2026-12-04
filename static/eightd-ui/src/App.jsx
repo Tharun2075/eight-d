@@ -8,6 +8,7 @@ import ArrowLeftIcon from '@atlaskit/icon/core/arrow-left';
 import { paretoGeometry, emptyOverviewText } from '../../../src/lib/overview.js';
 import { Loading, ErrorMsg, Empty, ContainmentClock } from './ui.jsx';
 import { STEPS, progress, currentStep } from '../../../src/lib/eightd.js';
+import { fullPagePath } from '../../../src/lib/uistate.js';
 
 // Our logo beside the page title; served from the resource's public/icons (same file the manifest icons use).
 const TitleMark = () => <img className="ed-mark" src="./icons/logo-tile.svg" alt="Eight-D" width="24" height="24" />;
@@ -64,7 +65,7 @@ function Panel({ ctx }) {
   const p = progress(state);
   const cur = currentStep(state);
   const key = ctx.extension?.issue?.key;
-  const open = () => router.navigate(`/jira/apps/${APP_ID}/${ctx.environmentId}/issue/${key}`);
+  const open = () => router.navigate(fullPagePath(ctx, key));
   return (
     <div className="ed-wrap ed-col">
       <div className="ed-row">
@@ -76,8 +77,6 @@ function Panel({ ctx }) {
     </div>
   );
 }
-
-const APP_ID = 'f753cecd-d0ad-48d6-a7a0-58834ff31188';
 
 function Overview({ open }) {
   const [data, setData] = useState(null);
