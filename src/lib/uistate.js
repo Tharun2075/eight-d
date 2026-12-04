@@ -25,6 +25,8 @@ export function createEdits() {
     type(stepId, field, value) { pending.set(editKey(stepId, field), value); },
     // The server stored `value`; forget the edit only if nothing newer was typed since.
     saved(stepId, field, value) { if (pending.get(editKey(stepId, field)) === value) pending.delete(editKey(stepId, field)); },
+    // The save failed: drop the edit (unless newer text was typed) so it stops hiding later server values.
+    failed(stepId, field, value) { this.saved(stepId, field, value); },
     clear() { pending.clear(); },
     overlay(state) { return overlayEdits(state, pending); },
   };
@@ -49,5 +51,29 @@ export function createQueue() {
     const p = tail.then(fn);
     tail = p.catch(() => {});
     return p;
+  };
+}
+
+// The one write path of the 8D form: field saves, approve/reopen, draftD2 and the Assist cards (5-Why,
+// corrective actions) all go through it, so the server's read-modify-write never sees two saves at once.
+// A failed field save releases its edit so later server values show again; a reply for an issue the user
+// has already left is dropped (returns null) instead of being shown on the new one.
+export function createWriter({ invoke, edits, queue = createQueue(), currentKey = () => undefined, onState }) {
+  return (name, payload = {}) => {
+    const issueKey = currentKey();
+    const field = payload.action?.type === 'setField' ? payload.action : null;
+    return queue(async () => {
+      try {
+        const r = await invoke(name, issueKey ? { issueKey, ...payload } : payload);
+        if (currentKey() !== issueKey) return null;
+        if (field) edits.saved(field.stepId, field.field, field.value);
+        if (r?.state) onState?.(edits.overlay(r.state));
+        return r;
+      } catch (e) {
+        if (currentKey() !== issueKey) return null;
+        if (field) edits.failed(field.stepId, field.field, field.value);
+        throw e;
+      }
+    });
   };
 }

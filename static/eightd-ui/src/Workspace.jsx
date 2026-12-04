@@ -9,7 +9,7 @@ import SectionMessage from '@atlaskit/section-message';
 import { SimilarCard, FiveWhyCard, CorrectiveActionsCard, ReportCard } from './Assist.jsx';
 import { Loading, ErrorMsg, Saved, ContainmentClock } from './ui.jsx';
 import { STEPS, progress, currentStep, gateProblems, SAFETY_MESSAGE } from '../../../src/lib/eightd.js';
-import { createEdits, createQueue } from '../../../src/lib/uistate.js';
+import { createEdits, createWriter } from '../../../src/lib/uistate.js';
 import { GateMessage, IsIsNotEditor, CausesEditor, VerificationEditor, LookAcrossEditor } from './Structured.jsx';
 
 const LABELS = {
@@ -28,14 +28,17 @@ export default function Workspace({ issueKey, onSummary }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
   const base = issueKey ? { issueKey } : {};
-  // Unsaved typing is laid over every server reply; saves run one at a time.
+  // Unsaved typing is laid over every server reply; every write (fields, steps, Assist cards) runs one at a time
+  // through `write`, and replies for an issue the user has left are dropped.
   const edits = useRef(createEdits()).current;
-  const queue = useRef(createQueue()).current;
-  const show = (s) => setState(edits.overlay(s));
+  const current = useRef(issueKey);
+  current.current = issueKey;
+  const write = useRef(createWriter({ invoke, edits, currentKey: () => current.current, onState: setState })).current;
 
   useEffect(() => {
-    edits.clear();
+    edits.clear(); setFieldErrors({});
     invoke('getState', base).then((r) => {
       setState(r.state); setSafety(r.safety); setActive(currentStep(r.state) ?? 'D8');
       onSummary?.(r.summary ?? '');
@@ -43,15 +46,19 @@ export default function Workspace({ issueKey, onSummary }) {
   }, [issueKey]);
 
   // lock=false for field saves: the text boxes stay enabled so typing in the next box is not lost.
-  const run = (name, payload, lock = true) => queue(async () => {
+  const run = async (name, payload, lock = true) => {
+    const f = payload?.action?.type === 'setField' ? `${payload.action.stepId}.${payload.action.field}` : null;
     if (lock) setBusy(true);
     setError(null);
     try {
-      show((await invoke(name, { ...base, ...payload })).state);
-      if (payload?.action?.type === 'setField') edits.saved(payload.action.stepId, payload.action.field, payload.action.value);
+      if (!(await write(name, payload))) return; // reply for an issue the user has left
       setSavedAt(new Date().toISOString());
-    } catch (e) { setError(e.message); } finally { if (lock) setBusy(false); }
-  });
+      if (f) setFieldErrors(({ [f]: _, ...rest }) => rest);
+    } catch (e) {
+      // A failed field save shows on its box; the box goes back to the stored text (the edit is released).
+      if (f) setFieldErrors((errs) => ({ ...errs, [f]: `Not saved: ${e.message}` })); else setError(e.message);
+    } finally { if (lock) setBusy(false); }
+  };
   const dispatch = (action) => run('dispatch', { action });
   const setData = (key, value) => dispatch({ type: 'setData', key, value });
   const saveField = (stepId, field, value) => run('dispatch', { action: { type: 'setField', stepId, field, value } }, false);
@@ -81,6 +88,7 @@ export default function Workspace({ issueKey, onSummary }) {
           <TextArea value={data.fields[f]} isDisabled={approved || busy} resize="smart" minimumRows={2}
             onChange={(e) => setLocal(f, e.target.value)}
             onBlur={(e) => saveField(active, f, e.target.value)} />
+          <ErrorMsg error={fieldErrors[`${active}.${f}`]} />
         </label>
       ))}
       <ErrorMsg error={error} />
@@ -105,12 +113,12 @@ export default function Workspace({ issueKey, onSummary }) {
         onSave={async (v) => { await setData('lookAcross', v.lookAcross); await setData('fmeaRef', v.fmeaRef); }} />}
       {approved && <p className="ed-muted">Approved {data.approvedAt?.slice(0, 10)} by a team member.</p>}
       {['D2', 'D3', 'D4'].includes(active) && <SimilarCard base={base} />}
-      {active === 'D4' && <FiveWhyCard base={base} approved={approved} onState={show} />}
+      {active === 'D4' && <FiveWhyCard base={base} write={write} approved={approved} />}
       {(active === 'D5' || active === 'D6') && (
-        <CorrectiveActionsCard base={base} state={state} onReopen={() => dispatch({ type: 'reopen', stepId: 'D5' })}
-          onState={() => invoke('getState', base).then((r) => show(r.state)).catch(() => {})} />
+        <CorrectiveActionsCard base={base} write={write} state={state} onReopen={() => dispatch({ type: 'reopen', stepId: 'D5' })}
+          onState={() => write('getState').catch(() => {})} />
       )}
-      {active === 'D8' && <ReportCard base={base} state={state} />}
+      {active === 'D8' && <ReportCard base={base} write={write} state={state} />}
       <p className="ed-muted">Assistive tool: a person reviews and approves every step.</p>
     </div>
   );

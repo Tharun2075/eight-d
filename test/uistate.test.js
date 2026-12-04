@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appIdFromContext, fullPagePath, createEdits, createQueue } from '../src/lib/uistate.js';
+import { appIdFromContext, fullPagePath, createEdits, createQueue, createWriter } from '../src/lib/uistate.js';
 import { normalize, reducer } from '../src/lib/eightd.js';
 
 const ENV = '63eab3b5-4b16-49d5-937e-5f96f8a929b6';
@@ -38,4 +38,60 @@ test('a save reply does not wipe a field typed after the save started', async ()
   await save('recognition', 'Thanks to the press team');
   assert.equal(server.steps.D8.fields.recognition, 'Thanks to the press team');
   assert.equal(server.steps.D8.fields.closure, 'Closed: die reworked');
+});
+
+// Fake resolver with the same read-modify-write as src/index.js: read, wait, write back the whole state.
+function fakeServer() {
+  const db = { 'SQ-9': normalize(undefined, '10009', 'SQ-9'), 'SQ-10': normalize(undefined, '10010', 'SQ-10') };
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+  const invoke = async (name, { issueKey, ...p }) => {
+    const before = db[issueKey];
+    await tick();
+    let next = before;
+    if (name === 'dispatch') next = reducer(before, p.action);
+    if (name === 'saveFiveWhy') next = reducer(before, { type: 'setField', stepId: 'D4', field: 'fiveWhys', value: p.text });
+    db[issueKey] = next;
+    return { state: next };
+  };
+  return { db, invoke };
+}
+
+test('(a) a 5-Why save and a field save at the same moment both survive', async () => {
+  const { db, invoke } = fakeServer();
+  const write = createWriter({ invoke, edits: createEdits(), currentKey: () => 'SQ-9' });
+  // Workspace blur save and FiveWhyCard "Use as D4 draft" fired together; both use the one writer.
+  await Promise.all([
+    write('dispatch', { action: { type: 'setField', stepId: 'D4', field: 'escapePoint', value: 'Die worn 0.3 mm' } }),
+    write('saveFiveWhy', { text: '1. Burr on edge' }),
+  ]);
+  assert.equal(db['SQ-9'].steps.D4.fields.escapePoint, 'Die worn 0.3 mm');
+  assert.equal(db['SQ-9'].steps.D4.fields.fiveWhys, '1. Burr on edge');
+});
+
+test('(b) a failed field save stops hiding later server values', async () => {
+  const { db, invoke } = fakeServer();
+  const edits = createEdits();
+  let shown = null;
+  let fail = true;
+  const flaky = (n, p) => (fail ? Promise.reject(new Error('network')) : invoke(n, p));
+  const write = createWriter({ invoke: flaky, edits, currentKey: () => 'SQ-9', onState: (s) => { shown = s; } });
+  edits.type('D2', 'what', 'typed then lost');
+  await assert.rejects(write('dispatch', { action: { type: 'setField', stepId: 'D2', field: 'what', value: 'typed then lost' } }), /network/);
+  fail = false;
+  db['SQ-9'] = reducer(db['SQ-9'], { type: 'setField', stepId: 'D2', field: 'what', value: 'Coach draft' }); // draftD2 / another user
+  await write('getState');
+  assert.equal(shown.steps.D2.fields.what, 'Coach draft');
+});
+
+test('(e) a reply for the issue the user has left is dropped', async () => {
+  const { invoke } = fakeServer();
+  let current = 'SQ-9';
+  const shown = [];
+  const write = createWriter({ invoke, edits: createEdits(), currentKey: () => current, onState: (s) => shown.push(s.issueKey) });
+  const p = write('dispatch', { action: { type: 'setField', stepId: 'D1', field: 'roles', value: 'QE lead' } });
+  current = 'SQ-10'; // user opens another work item while the SQ-9 save is in flight
+  assert.equal(await p, null);
+  assert.deepEqual(shown, []);
+  await write('getState');
+  assert.deepEqual(shown, ['SQ-10']);
 });

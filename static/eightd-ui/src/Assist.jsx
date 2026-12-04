@@ -10,15 +10,19 @@ import { Loading, ErrorMsg, Empty } from './ui.jsx';
 // Assist cards shown under the step form. Every card only shows drafts and previews; nothing is
 // approved here. A human edits the text, then presses Approve on the step itself.
 // `base` carries { issueKey } when the card runs on the full page instead of the issue panel.
+// `write` is the Workspace's queued writer: every call that changes the 8D record goes through it, never
+// straight to invoke, so it cannot race a field save on the server's read-modify-write.
 
-function useCall(base = {}) {
+function useCall(base = {}, write) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const call = async (name, payload) => {
+  const wrap = (fn) => async (name, payload) => {
     setBusy(true); setError(null);
-    try { return await invoke(name, { ...base, ...payload }); } catch (e) { setError(e.message); return null; } finally { setBusy(false); }
+    try { return await fn(name, payload); } catch (e) { setError(e.message); return null; } finally { setBusy(false); }
   };
-  return { busy, error, call };
+  const call = wrap((name, payload) => invoke(name, { ...base, ...payload }));
+  const save = wrap((name, payload) => write(name, payload));
+  return { busy, error, call, save };
 }
 
 export function SimilarCard({ base }) {
@@ -46,14 +50,15 @@ export function SimilarCard({ base }) {
 }
 
 // D4: pick or write each why; "Use as D4 draft" writes the 5 Whys field, approval stays manual.
-export function FiveWhyCard({ base, approved, onState }) {
-  const { busy, error, call } = useCall(base);
+export function FiveWhyCard({ base, write, approved }) {
+  const { busy, error, call, save: saveCall } = useCall(base, write);
   const [scaffold, setScaffold] = useState(null);
   const [picks, setPicks] = useState({});
   const [saved, setSaved] = useState(false);
   const load = async () => { const r = await call('scaffoldFiveWhy'); if (r) { setScaffold(r.scaffold); setPicks({}); } };
   const text = scaffold ? scaffold.levels.map((l) => `${l.level}. ${picks[l.level]?.trim() || '(not answered yet)'}`).join('\n') : '';
-  const save = async () => { const r = await call('saveFiveWhy', { text }); if (r) { onState(r.state); setSaved(true); } };
+  // The writer shows the returned state itself (with unsaved typing laid over).
+  const save = async () => { if (await saveCall('saveFiveWhy', { text })) setSaved(true); };
   return (
     <section className="ed-card" aria-label="5-Why helper">
       <h4>5-Why helper <Lozenge appearance="new">Hypothesis</Lozenge></h4>
@@ -83,13 +88,13 @@ export function FiveWhyCard({ base, approved, onState }) {
 }
 
 // D5/D6: preview drafts from the approved D5 text; "Edit D5" reopens it; "Create" makes linked items.
-export function CorrectiveActionsCard({ base, state, onReopen, onState }) {
-  const { busy, error, call } = useCall(base);
+export function CorrectiveActionsCard({ base, write, state, onReopen, onState }) {
+  const { busy, error, call, save } = useCall(base, write);
   const [preview, setPreview] = useState(null);
   const [created, setCreated] = useState(null);
   useEffect(() => { call('previewCorrectiveActions').then(setPreview); }, [state.steps.D5.approvedBy, state.steps.D6.approvedBy]);
   const create = async () => {
-    const r = await call('createCorrectiveActions');
+    const r = await save('createCorrectiveActions');
     if (r) { setCreated(r.created); setPreview(await call('previewCorrectiveActions')); onState?.(); }
   };
   const done = state.correctiveActions ?? [];
@@ -115,8 +120,8 @@ export function CorrectiveActionsCard({ base, state, onReopen, onState }) {
 }
 
 // D8: preview the approved-only report, pick a space, publish. Unapproved steps never appear.
-export function ReportCard({ base, state }) {
-  const { busy, error, call } = useCall(base);
+export function ReportCard({ base, write, state }) {
+  const { busy, error, call, save } = useCall(base, write);
   const [preview, setPreview] = useState(null);
   const [spaces, setSpaces] = useState([]);
   const [space, setSpace] = useState(null);
@@ -125,7 +130,7 @@ export function ReportCard({ base, state }) {
     call('previewReport').then(setPreview);
     if (!state.report?.pageId) call('listSpaces').then((r) => r && setSpaces(r.spaces));
   }, []);
-  const publish = async () => setResult(await call('generateReport', { spaceId: space?.value }));
+  const publish = async () => setResult(await save('generateReport', { spaceId: space?.value }));
   const url = result?.url ?? state.report?.url;
   return (
     <section className="ed-card" aria-label="Customer report">
