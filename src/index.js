@@ -189,7 +189,7 @@ async function graphReader(cloudId) {
     const res = await api.asUser().requestGraph(query, variables);
     if (!res.ok) throw new Error(`Jira GraphQL search returned ${res.status}`);
     const body = await res.json();
-    console.log(`graph answer: cloudId=${variables?.cloudId} keys=${body?.data?.eightd_relatedIssues?.issueSearch?.edges?.length ?? 0} errors=${body?.errors?.length ?? 0}`);
+    console.log(`graph answer: cloudId=${variables?.cloudId} keys=${body?.data?.eightd_relatedIssues?.issueSearch?.edges?.length ?? 0} errors=${body?.errors?.length ?? 0}${body?.errors?.length ? ` first=${String(body.errors[0].message).slice(0, 200)}` : ''}`);
     return body;
   }, undefined, cloudId);
 }
