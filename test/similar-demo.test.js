@@ -33,7 +33,7 @@ test('demo data: the hero (BR-4417) finds a closed BR-4417 past case with approv
   assert.equal(heroKey, 'QA-9');
 });
 
-test('similar: every row carries its source label, Jira/Confluence search or Teamwork Graph', async () => {
+test('similar: every row carries its source label, Jira/Confluence search or Jira GraphQL search', async () => {
   const { cases, issues, pages, heroKey } = demoWorld();
   const viaJira = await svc.findSimilar(mockIo({ issues, pages }), heroKey);
   assert.ok(viaJira.rows.length >= 1);
@@ -43,8 +43,8 @@ test('similar: every row carries its source label, Jira/Confluence search or Tea
   const graph = { related: async () => [pastKey] };
   const viaGraph = await svc.findSimilar(mockIo({ issues, pages, graph }), heroKey);
   assert.deepEqual(viaGraph.rows.map((r) => r.key), [pastKey]);
-  assert.equal(viaGraph.sourceLabel, 'Teamwork Graph');
-  for (const r of viaGraph.rows) assert.equal(r.source, 'Teamwork Graph');
+  assert.equal(viaGraph.sourceLabel, 'Jira GraphQL search');
+  for (const r of viaGraph.rows) assert.equal(r.source, 'Jira GraphQL search');
 });
 
 test('seed: the BR-4417 past case gets a root-cause page labelled br-4417', () => {

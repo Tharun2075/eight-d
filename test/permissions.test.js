@@ -38,7 +38,7 @@ test('restricted user: findSimilar and the 5-Why scaffold show nothing from anot
 test('restricted user: graph keys from another project are re-read as the user and dropped', async () => {
   const io = setup({ related: async () => ['SEC-1', 'QA-2'] });
   const res = await svc.findSimilar(io, 'QA-1');
-  assert.equal(res.source, 'teamwork-graph');
+  assert.equal(res.source, 'jira-graphql');
   assert.deepEqual(res.rows.map((r) => r.key), ['QA-2']);
 });
 

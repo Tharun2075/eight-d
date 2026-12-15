@@ -62,7 +62,7 @@ async function rootCausesFor(io, issues) {
   return out;
 }
 
-// Candidate work items: Teamwork Graph first (when present), then the Jira fallback: JQL on the
+// Candidate work items: the Jira GraphQL search first (when present), then the Jira fallback: JQL on the
 // same part family / labels plus the work item's own issue links.
 async function candidates(io, issue) {
   const families = partFamilies(issue);
@@ -73,8 +73,8 @@ async function candidates(io, issue) {
     } catch { keys = null; }
   }
   if (keys?.length) {
-    // Keys from the graph are re-read through Jira as the user, so permissions still apply.
-    return { source: 'teamwork-graph', issues: await searchJql(io, `key in (${keys.map(jqlString).join(', ')})`) };
+    // Keys from the GraphQL search are re-read through Jira as the user, so permissions still apply.
+    return { source: 'jira-graphql', issues: await searchJql(io, `key in (${keys.map(jqlString).join(', ')})`) };
   }
   const jql = buildSimilarJql(issue);
   const found = jql ? await searchJql(io, jql) : [];
@@ -84,20 +84,29 @@ async function candidates(io, issue) {
 }
 
 // Shown on every similar-case row so the reader knows which search found it.
-export const SOURCE_LABELS = { 'teamwork-graph': 'Teamwork Graph', jira: 'Jira/Confluence search' };
+// The GraphQL rows come from jira.issueSearch, not Teamwork Graph, so they never say Teamwork Graph.
+export const SOURCE_LABELS = { 'jira-graphql': 'Jira GraphQL search', jira: 'Jira/Confluence search' };
+
+// Confluence answers 403 "illegal request passed to XP-Search" when the app is installed on the
+// site's Jira but not its Confluence (PITFALLS 38); say so instead of returning an empty list.
+export const CONFLUENCE_NOT_INSTALLED = 'Confluence search refused (403): install Eight-D in Confluence on this site to cite root-cause pages.';
 
 export async function findSimilar(io, issueKey) {
   const issue = await readIssue(io, issueKey);
   const { source, issues } = await candidates(io, issue);
   let pages = [];
+  let confluenceNote = null;
   try {
     const cql = buildRootCauseCql(issue);
     pages = normalizePages(await io.confluence('GET', `/wiki/rest/api/search?cql=${q(cql)}&limit=25&expand=content.metadata.labels`), io.baseUrl);
-  } catch { pages = []; } // No Confluence or no access: rows still cite their Jira work items.
+  } catch (e) { // No Confluence or no access: rows still cite their Jira work items.
+    pages = [];
+    if (/returned 403/.test(String(e?.message))) confluenceNote = CONFLUENCE_NOT_INSTALLED;
+  }
   const sourceLabel = SOURCE_LABELS[source];
   const rows = rankSimilar(issue, issues, pages, await rootCausesFor(io, issues), io.baseUrl ?? '')
     .map((r) => ({ ...r, source: sourceLabel }));
-  return { issueKey: issue.key, source, sourceLabel, rows };
+  return { issueKey: issue.key, source, sourceLabel, rows, ...(confluenceNote ? { confluenceNote } : {}) };
 }
 
 export async function scaffoldWhy(io, issueKey) {

@@ -112,19 +112,32 @@ export async function syncConnector({ client, records = [], baseUrl = '', connec
   return pushObjects(c, [...referenceObjects(baseUrl), ...status], connectionId);
 }
 
-// Reader for services.candidates(): returns work item keys linked to the part families. `query`
-// runs a GraphQL request as the user (api.asUser().requestGraph). Any error or an empty answer
-// throws or returns [], and services.js then uses Jira links + Confluence search instead.
-export const RELATED_QUERY = `query eightd_related($labels: [String!]!) {
-  eightd_relatedIssues: jira { issueSearch(labels: $labels, first: 25) { edges { node { key } } } }
+// Reader for services.candidates(): returns work item keys on the same part families. `query`
+// runs a GraphQL request as the user (api.asUser().requestGraph). This is the Jira GraphQL search
+// (jira.issueSearch), NOT Teamwork Graph: Teamwork Graph does not link work items to connector
+// documents, so rows from here are labelled "Jira GraphQL search". jira.issueSearch needs the site
+// cloudId and the @optIn directive (both live 400s, 2026-12-15, PITFALLS 37). Any error or an empty
+// answer throws or returns [], and services.js then uses JQL + issue links instead.
+export const RELATED_QUERY = `query eightd_related($cloudId: ID!, $jql: String!) {
+  eightd_relatedIssues: jira { issueSearch(cloudId: $cloudId, issueSearchInput: {jql: $jql}, first: 25) @optIn(to: "JiraSpreadsheetComponent-M1") { edges { node { key } } } }
 }`;
 
-export function makeGraphReader(query, env) {
-  if (!tgEnabled(env) || !query) return null;
+const jqlList = (xs) => xs.map((x) => `"${String(x).replace(/["\\]/g, '\\$&')}"`).join(', ');
+export const relatedJql = (families) => `labels in (${jqlList(families)}) ORDER BY created DESC`;
+
+// Site cloudId from the invocation: resolver context.cloudId, the Rovo action payload.context.cloudId,
+// or the end of installContext ("ari:cloud:jira::site/<cloudId>").
+export function cloudIdOf(context, payload) {
+  return context?.cloudId || payload?.context?.cloudId
+    || String(context?.installContext ?? '').match(/:site\/([0-9a-f-]{36})$/)?.[1] || null;
+}
+
+export function makeGraphReader(query, env, cloudId) {
+  if (!tgEnabled(env) || !query || !cloudId) return null;
   return {
     async related(families) {
-      const res = await query(RELATED_QUERY, { labels: families });
-      if (res?.errors?.length) throw new Error(`Teamwork Graph: ${res.errors[0].message}`);
+      const res = await query(RELATED_QUERY, { cloudId, jql: relatedJql(families) });
+      if (res?.errors?.length) throw new Error(`Jira GraphQL search: ${res.errors[0].message}`);
       const edges = res?.data?.eightd_relatedIssues?.issueSearch?.edges ?? [];
       return edges.map((e) => e?.node?.key).filter(Boolean);
     },
