@@ -202,8 +202,9 @@ resolver.define('createCorrectiveActions', async ({ payload, context }) => svc.c
 resolver.define('previewReport', async ({ payload, context }) => svc.previewReport(await makeIo(), (await issueOf(context, payload)).key));
 resolver.define('listSpaces', async () => {
   const io = await makeIo();
-  const res = await io.confluence('GET', '/wiki/api/v2/spaces?limit=50&type=global').catch(() => ({ results: [] }));
-  return { spaces: (res.results ?? []).map((s) => ({ id: s.id, key: s.key, name: s.name })) };
+  // No type filter: sites made from a template have 'onboarding' or 'collaboration' spaces, not 'global'.
+  const res = await io.confluence('GET', '/wiki/api/v2/spaces?limit=50').catch(() => ({ results: [] }));
+  return { spaces: (res.results ?? []).filter((s) => s.type !== 'personal').map((s) => ({ id: s.id, key: s.key, name: s.name })) };
 });
 resolver.define('isAdmin', async () => ({ admin: await svc.hasPermission(await makeIo(), 'ADMINISTER') }));
 // Admin-only: one test document through the connector and back, raw outcome shown on the overview.

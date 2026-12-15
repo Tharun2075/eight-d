@@ -199,7 +199,7 @@ async function createOrReusePage(io, spaceId, title, value) {
   }
 }
 
-// Admin-only demo data: 6 closed and 2 open 8Ds on BRKT-200 plus the BR-4417 hero, with root-cause
+// Admin-only demo data: 6 closed and 2 open 8Ds on BRKT-200, a closed BR-4417 past case and the BR-4417 hero, with root-cause
 // pages for the closed ones. Progress is saved after each step under 'seed:demo', so a rerun
 // continues and never duplicates; an existing page with the same title is reused. Forge stops a
 // resolver at 25 s, so after budgetMs no new case starts and the result says more: true; the UI calls again.
