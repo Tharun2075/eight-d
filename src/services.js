@@ -85,6 +85,9 @@ async function candidates(io, issue) {
   return { source: 'jira', issues: [...found, ...linked.filter((l) => !seen.has(l.key))] };
 }
 
+// Shown on every similar-case row so the reader knows which search found it.
+export const SOURCE_LABELS = { 'teamwork-graph': 'Teamwork Graph', jira: 'Jira/Confluence search' };
+
 export async function findSimilar(io, issueKey) {
   const issue = await readIssue(io, issueKey);
   const { source, issues } = await candidates(io, issue);
@@ -93,8 +96,10 @@ export async function findSimilar(io, issueKey) {
     const cql = buildRootCauseCql(issue);
     pages = normalizePages(await io.confluence('GET', `/wiki/rest/api/search?cql=${q(cql)}&limit=25&expand=content.metadata.labels`), io.baseUrl);
   } catch { pages = []; } // No Confluence or no access: rows still cite their Jira work items.
-  const rows = rankSimilar(issue, issues, pages, await rootCausesFor(io, issues), io.baseUrl ?? '');
-  return { issueKey: issue.key, source, rows };
+  const sourceLabel = SOURCE_LABELS[source];
+  const rows = rankSimilar(issue, issues, pages, await rootCausesFor(io, issues), io.baseUrl ?? '')
+    .map((r) => ({ ...r, source: sourceLabel }));
+  return { issueKey: issue.key, source, sourceLabel, rows };
 }
 
 export async function scaffoldWhy(io, issueKey) {

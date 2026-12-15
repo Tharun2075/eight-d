@@ -21,7 +21,7 @@ test('late on D5: open case waiting on D5 past 30 days; fresh case is not', () =
 test('pareto counts approved D4 causes only, sorted, cumulative ends at 100', () => {
   const states = cases.map((c) => normalize(c.state));
   const rows = paretoCauses(states);
-  assert.equal(rows.reduce((a, r) => a + r.count, 0), 8); // 6 closed + the open case approved to D4 + the hero
+  assert.equal(rows.reduce((a, r) => a + r.count, 0), 9); // 7 closed + the open case approved to D4 + the hero
   assert.equal(rows[0].category, 'Machine');
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].count >= rows[i].count);
   assert.equal(rows.at(-1).cumulative, 100);

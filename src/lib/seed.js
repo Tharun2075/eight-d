@@ -28,18 +28,19 @@ export function complaintAdf(paragraphs) {
 // The complaint text ends with labelled 5W2H lines, as a customer quality portal exports them,
 // so 8D Coach drafts every D2 field from the work item alone.
 function complaintFor(c, machine, lot, now) {
+  const family = c.family ?? PART_FAMILY;
   const date = iso(now, c.daysAgo).slice(0, 10);
   const count = c.count ?? 40;
   return complaintAdf([
     `Customer complaint received ${date} from the assembly customer's incoming quality team: ${c.summary.charAt(0).toLowerCase()}${c.summary.slice(1)}.`,
-    `They found ${count} affected parts from lot ${lot.id} (${PART_FAMILY}, supplied by ${lot.supplier}) and are holding the rest of the delivery.`,
+    `They found ${count} affected parts from lot ${lot.id} (${family}, supplied by ${lot.supplier}) and are holding the rest of the delivery.`,
     `They ask for containment within 24 hours, a root cause within 5 days and a closed 8D within 30 days.`,
     `Where found: assembly customer's incoming inspection; lot ${lot.id}, made on ${machine.name} at ${lot.supplier}`,
     `When found: ${date}`,
     `Customer: assembly customer, incoming quality team`,
     `How detected: visual and gauge check of the incoming sample`,
     `Quantity: ${count} parts from lot ${lot.id}`,
-    `Impact: the customer is holding the rest of the delivery, so their ${PART_FAMILY} assembly runs on reduced stock until good parts arrive`,
+    `Impact: the customer is holding the rest of the delivery, so their ${family} assembly runs on reduced stock until good parts arrive`,
   ]);
 }
 
@@ -76,7 +77,7 @@ function fieldsFor(c, machine, lot) {
     D1: { roles: 'Champion: Quality manager. Members: Process engineer, Shift lead, Incoming inspector.', champion: 'Quality manager' },
     D2: {
       what: c.summary, where: `Northfield Stamping, ${machine.name}`, when: 'Found at final inspection', who: 'Final inspection',
-      why: `Part family ${PART_FAMILY} ships to an assembly customer`, how: 'Visual and gauge check', howMany: `${c.count ?? 40} parts from ${lot.id}`,
+      why: `Part family ${c.family ?? PART_FAMILY} ships to an assembly customer`, how: 'Visual and gauge check', howMany: `${c.count ?? 40} parts from ${lot.id}`,
     },
     D3: { actions: `Quarantine ${lot.id} stock and 100% check finished goods`, verification: 'No escapes in the next 3 shipments' },
     D4: { fiveWhys: (c.whys ?? []).map((w, i) => `${i + 1}. ${w}`).join('\n'), causeCategory: c.cause, escapePoint: 'Final inspection sampling' },
@@ -103,7 +104,7 @@ function dataFor(c, machine, lot) {
     ],
     verification: { before: '40 defective parts in one lot', after: 'Zero defects in 30 days' },
     lookAcross: ['Other cells running the same tooling', 'Sister part families'],
-    fmeaRef: `PFMEA ${PART_FAMILY}, control plan updated`,
+    fmeaRef: `PFMEA ${c.family ?? PART_FAMILY}, control plan updated`,
   };
 }
 
@@ -197,44 +198,56 @@ function heroCase(now) {
   };
 }
 
-// Builds the 9 work item specs with their stored 8D state (all synthetic). `now` is a timestamp.
-export function demoCases(now = Date.now()) {
-  const closed = CASES.map(([summary, m, l, cause, whys, action, daysAgo]) => ({ summary, machine: m, lot: l, cause, whys, action, daysAgo, upTo: 'D8' }));
-  const rest = [...closed, ...OPEN].map((c, idx) => {
-    const machine = MACHINES.find((m) => m.id === c.machine);
-    const lot = LOTS.find((l) => l.id === c.lot);
-    const fields = fieldsFor(c, machine, lot);
-    const last = STEPS.findIndex((s) => s.id === c.upTo);
-    const steps = {};
-    STEPS.forEach((s, i) => {
-      const done = i <= last;
-      // Steps are spread over the case so the overview has real ages to show.
-      steps[s.id] = {
-        fields: done || i === last + 1 ? fields[s.id] : Object.fromEntries(s.fields.map((f) => [f, ''])),
-        approvedBy: done ? 'demo-seed' : null,
-        approvedAt: done ? iso(now, Math.max(c.daysAgo - (i + 1) * 4, 0)) : null,
-      };
-    });
-    return {
-      ref: `demo-${idx + 1}`,
-      summary: c.summary,
-      description: complaintFor(c, machine, lot, now),
-      labels: [PART_FAMILY, DEMO_LABEL, machine.label, lot.label],
-      closed: c.upTo === 'D8',
-      state: { steps, ...(c.upTo === 'D8' ? { data: dataFor(c, machine, lot) } : {}), closed: c.upTo === 'D8', startedAt: iso(now, c.daysAgo), updatedAt: iso(now, 0) },
-      rootCause: c.upTo === 'D8' ? { whys: c.whys, cause: c.cause, machine, lot } : null,
+// An older, closed BR-4417 case (rev B, same press 3 die wear) so "find similar" on the hero has a
+// cited past case with an approved root cause and a Confluence page. Seeded after the hero so keys stay put.
+const HERO_PAST = {
+  summary: 'Cracks on bend 2 of BR-4417 rev B, lot L-2240 (Northfield Stamping)', family: HERO_PART,
+  machine: 'PR-3', lot: 'L-2240', cause: 'Machine', daysAgo: 200, upTo: 'D8', count: 12,
+  whys: ['Crack on the outer radius of bend 2', 'Press 3 die radius worn below 1.5 mm', 'Die reworked only after cracks were seen', 'No die-wear check at tool change', 'Fix stayed local; the control plan was not updated'],
+  action: 'Rework the press 3 die radius to 1.5 mm and gauge it monthly | owner: Tool room lead',
+};
+
+function caseSpec(c, ref, now) {
+  const machine = MACHINES.find((m) => m.id === c.machine);
+  const lot = LOTS.find((l) => l.id === c.lot);
+  const fields = fieldsFor(c, machine, lot);
+  const last = STEPS.findIndex((s) => s.id === c.upTo);
+  const steps = {};
+  STEPS.forEach((s, i) => {
+    const done = i <= last;
+    // Steps are spread over the case so the overview has real ages to show.
+    steps[s.id] = {
+      fields: done || i === last + 1 ? fields[s.id] : Object.fromEntries(s.fields.map((f) => [f, ''])),
+      approvedBy: done ? 'demo-seed' : null,
+      approvedAt: done ? iso(now, Math.max(c.daysAgo - (i + 1) * 4, 0)) : null,
     };
   });
-  return [...rest, heroCase(now)];
+  return {
+    ref,
+    summary: c.summary,
+    description: complaintFor(c, machine, lot, now),
+    labels: [c.family ?? PART_FAMILY, DEMO_LABEL, machine.label, lot.label],
+    closed: c.upTo === 'D8',
+    state: { steps, ...(c.upTo === 'D8' ? { data: dataFor(c, machine, lot) } : {}), closed: c.upTo === 'D8', startedAt: iso(now, c.daysAgo), updatedAt: iso(now, 0) },
+    rootCause: c.upTo === 'D8' ? { whys: c.whys, cause: c.cause, machine, lot, family: c.family ?? PART_FAMILY } : null,
+  };
+}
+
+// Builds the 10 work item specs with their stored 8D state (all synthetic). `now` is a timestamp.
+export function demoCases(now = Date.now()) {
+  const closed = CASES.map(([summary, m, l, cause, whys, action, daysAgo]) => ({ summary, machine: m, lot: l, cause, whys, action, daysAgo, upTo: 'D8' }));
+  const rest = [...closed, ...OPEN].map((c, idx) => caseSpec(c, `demo-${idx + 1}`, now));
+  return [...rest, heroCase(now), caseSpec(HERO_PAST, 'demo-hero-past', now)];
 }
 
 // Confluence storage body for a closed case's root-cause page.
 export function rootCausePage(key, c) {
+  const family = c.rootCause.family ?? PART_FAMILY;
   const items = c.rootCause.whys.map((w) => `<li>${w}</li>`).join('');
   return {
     title: `Root cause ${key}: ${c.summary}`,
-    body: `<p>Work item ${key}. Part family ${PART_FAMILY}, ${c.rootCause.machine.name}, lot ${c.rootCause.lot.id} (${c.rootCause.lot.supplier}).</p>`
+    body: `<p>Work item ${key}. Part family ${family}, ${c.rootCause.machine.name}, lot ${c.rootCause.lot.id} (${c.rootCause.lot.supplier}).</p>`
       + `<p>Cause category: ${c.rootCause.cause}.</p><ol>${items}</ol><p>Demo data, all names invented.</p>`,
-    labels: ['root-cause', PART_FAMILY.toLowerCase(), DEMO_LABEL],
+    labels: ['root-cause', family.toLowerCase(), DEMO_LABEL],
   };
 }

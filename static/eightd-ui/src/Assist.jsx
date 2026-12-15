@@ -37,7 +37,7 @@ export function SimilarCard({ base }) {
       {res && res.rows.length === 0 && <Empty>No similar work items you can see.</Empty>}
       {res && res.rows.map((r) => (
         <div key={r.key} className="ed-col">
-          <div className="ed-row"><strong>{r.key}</strong> {r.summary} <Lozenge>{r.status}</Lozenge></div>
+          <div className="ed-row"><strong>{r.key}</strong> {r.summary} <Lozenge>{r.status}</Lozenge> {r.source && <Lozenge appearance="new">{r.source}</Lozenge>}</div>
           <div className="ed-muted">Root cause: {r.rootCause.split('\n')[0]}</div>
           <div className="ed-cites">
             {r.citations.map((c) => <a key={c.url} href={c.url} target="_blank" rel="noreferrer">{c.title}</a>)}

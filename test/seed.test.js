@@ -16,11 +16,11 @@ test('seed data: no OEM or real company names (grep)', () => {
   assert.equal(JSON.stringify(demoCases(Date.parse('2026-11-18'))).match(REAL_NAMES), null);
 });
 
-test('seed data: 6 closed with approved D4, 3 open, all on BRKT-200 or the hero part', () => {
+test('seed data: 7 closed with approved D4, 3 open, all on BRKT-200 or the hero part', () => {
   const cases = demoCases(Date.parse('2026-11-18'));
-  assert.equal(cases.length, 9);
+  assert.equal(cases.length, 10);
   const closed = cases.filter((c) => c.closed);
-  assert.equal(closed.length, 6);
+  assert.equal(closed.length, 7);
   for (const c of closed) {
     assert.ok(c.state.steps.D4.approvedBy && c.state.steps.D4.fields.fiveWhys.includes('5.'));
     assert.ok(c.state.steps.D8.approvedBy);
@@ -50,14 +50,15 @@ test('seed hero: BR-4417 lot L-2291 with killed and confirmed causes, contained 
   assert.deepEqual(gateProblems(hero.state, 'D8'), []);
 });
 
-test('seedDemo: admin creates 9 work items and 6 labelled root-cause pages; rerun creates nothing', async () => {
+test('seedDemo: admin creates 10 work items and 7 labelled root-cause pages; rerun creates nothing', async () => {
   const io = mockIo({ perms: { ADMINISTER: true } });
   const r = await svc.seedDemo(io, { projectKey: 'QA', spaceId: '7', now: Date.parse('2026-11-18') });
-  assert.deepEqual(r.created, { issues: 9, pages: 6 });
+  assert.deepEqual(r.created, { issues: 10, pages: 7 });
   const pages = io.calls.filter((c) => c.method === 'POST' && c.path === '/wiki/api/v2/pages');
-  assert.ok(pages.every((p, i) => p.body.title.startsWith(`Root cause ${r.keys[i]}`)));
+  const closedKeys = r.keys.filter((_, i) => demoCases(Date.parse('2026-11-18'))[i].closed);
+  assert.ok(pages.every((p, i) => p.body.title.startsWith(`Root cause ${closedKeys[i]}:`)));
   const labels = io.calls.filter((c) => c.path.endsWith('/label'));
-  assert.ok(labels.every((l) => l.body.some((x) => x.name === 'root-cause') && l.body.some((x) => x.name === 'brkt-200')));
+  assert.ok(labels.every((l) => l.body.some((x) => x.name === 'root-cause') && l.body.some((x) => x.name === 'brkt-200' || x.name === 'br-4417')));
   const before = io.calls.length;
   const again = await svc.seedDemo(io, { projectKey: 'QA', spaceId: '7' });
   assert.deepEqual(again.created, { issues: 0, pages: 0 });
@@ -91,12 +92,12 @@ test('seedDemo: page create 400 "already exists" reuses the page found by title'
   });
   const r = await svc.seedDemo(io, { projectKey: 'QA', spaceId: '7' });
   assert.equal(r.more, false);
-  assert.deepEqual(r.created, { issues: 9, pages: 0 });
+  assert.deepEqual(r.created, { issues: 10, pages: 0 });
   const saved = await io.store.get('seed:demo');
   const ids = Object.values(saved.cases).filter((c) => c.pageId).map((c) => c.pageId);
   assert.deepEqual(ids, [...titles.values()]);
-  assert.equal(ids.length, 6);
-  assert.equal(io.calls.filter((c) => c.path.endsWith('/label')).length, 6);
+  assert.equal(ids.length, 7);
+  assert.equal(io.calls.filter((c) => c.path.endsWith('/label')).length, 7);
 });
 
 test('seedDemo: out of time returns more:true, the next call finishes with no duplicates', async () => {
@@ -105,15 +106,15 @@ test('seedDemo: out of time returns more:true, the next call finishes with no du
   const clock = () => { t += 1000; return t; }; // every check moves 1 s
   const first = await svc.seedDemo(io, { projectKey: 'QA', spaceId: '7', clock, budgetMs: 3500 });
   assert.equal(first.more, true);
-  assert.ok(first.done > 0 && first.done < 9, `done ${first.done}`);
+  assert.ok(first.done > 0 && first.done < 10, `done ${first.done}`);
   t = 0;
   const second = await svc.seedDemo(io, { projectKey: 'QA', spaceId: '7', clock: () => 0 });
   assert.equal(second.more, false);
-  assert.equal(second.done, 9);
-  assert.equal(first.created.issues + second.created.issues, 9);
-  assert.equal(first.created.pages + second.created.pages, 6);
-  assert.equal(io.calls.filter((c) => c.method === 'POST' && c.path === '/rest/api/3/issue').length, 9);
-  assert.equal(io.calls.filter((c) => c.method === 'POST' && c.path === '/wiki/api/v2/pages').length, 6);
+  assert.equal(second.done, 10);
+  assert.equal(first.created.issues + second.created.issues, 10);
+  assert.equal(first.created.pages + second.created.pages, 7);
+  assert.equal(io.calls.filter((c) => c.method === 'POST' && c.path === '/rest/api/3/issue').length, 10);
+  assert.equal(io.calls.filter((c) => c.method === 'POST' && c.path === '/wiki/api/v2/pages').length, 7);
 });
 
 test('seedDemo: label 401 still saves pageId, shows a warning, and a rerun adds only the labels', async () => {
@@ -123,17 +124,17 @@ test('seedDemo: label 401 still saves pageId, shows a warning, and a rerun adds 
     return undefined;
   });
   const r = await svc.seedDemo(io, { projectKey: 'QA', spaceId: '7' });
-  assert.deepEqual(r.created, { issues: 9, pages: 6 });
+  assert.deepEqual(r.created, { issues: 10, pages: 7 });
   assert.match(r.warning, /labels could not be added.*401/);
   const saved = await io.store.get('seed:demo');
-  assert.equal(Object.values(saved.cases).filter((c) => c.pageId).length, 6);
+  assert.equal(Object.values(saved.cases).filter((c) => c.pageId).length, 7);
   deny = false;
   const before = io.calls.length;
   const again = await svc.seedDemo(io, { projectKey: 'QA', spaceId: '7' });
   assert.deepEqual(again.created, { issues: 0, pages: 0 });
   assert.equal(again.warning, null);
   const posts = io.calls.slice(before).filter((c) => c.method === 'POST' && !c.path.includes('mypermissions'));
-  assert.equal(posts.length, 6);
+  assert.equal(posts.length, 7);
   assert.ok(posts.every((c) => c.path.endsWith('/label')));
 });
 
@@ -155,7 +156,7 @@ test('seed: closed items move with the done-category transition; a rerun does no
   const io = mockIo({ perms: { ADMINISTER: true } });
   await svc.seedDemo(io, { projectKey: 'QA', spaceId: '', now: Date.parse('2026-11-18') });
   const moves = io.calls.filter((c) => c.method === 'POST' && c.path.endsWith('/transitions'));
-  assert.equal(moves.length, 6);
+  assert.equal(moves.length, 7);
   assert.ok(moves.every((m) => m.body.transition.id === '31'));
   const created = io.calls.filter((c) => c.method === 'POST' && c.path === '/rest/api/3/issue');
   assert.ok(created.every((c) => c.body.fields.description.type === 'doc'));
@@ -204,8 +205,8 @@ test('seedDemo adopt: an exact summary match in the project is adopted, not crea
   const first = demoCases(now)[0];
   const io = mockIo({ perms: { ADMINISTER: true }, issues: [{ id: '501', key: 'QA-501', fields: { summary: first.summary, labels: first.labels, project: { key: 'QA' } } }] });
   const r = await svc.seedDemo(io, { projectKey: 'QA', now });
-  assert.equal(r.created.issues, 8);
-  assert.equal(io.calls.filter((c) => c.method === 'POST' && c.path === '/rest/api/3/issue').length, 8);
+  assert.equal(r.created.issues, 9);
+  assert.equal(io.calls.filter((c) => c.method === 'POST' && c.path === '/rest/api/3/issue').length, 9);
   assert.ok(r.keys.includes('QA-501'));
   assert.equal((await io.store.get(storageKey('501'))).issueKey, 'QA-501');
   assert.ok(io.calls.some((c) => c.method === 'PUT' && c.path === '/rest/api/3/issue/QA-501'));
@@ -216,7 +217,7 @@ test('seedDemo adopt: a near match (different summary) is not adopted, a work it
   const first = demoCases(now)[0];
   const io = mockIo({ perms: { ADMINISTER: true }, issues: [{ id: '501', key: 'QA-501', fields: { summary: `${first.summary} (copy)`, labels: first.labels, project: { key: 'QA' } } }] });
   const r = await svc.seedDemo(io, { projectKey: 'QA', now });
-  assert.equal(r.created.issues, 9);
+  assert.equal(r.created.issues, 10);
   assert.ok(!r.keys.includes('QA-501'));
 });
 
@@ -225,5 +226,5 @@ test('seedDemo adopt: a failing search falls back to creating the work item', as
   const base = io.jira;
   io.jira = async (m, p, b) => { if (p === '/rest/api/3/search/jql') throw new Error('search down'); return base(m, p, b); };
   const r = await svc.seedDemo(io, { projectKey: 'QA', now: Date.parse('2026-11-18') });
-  assert.equal(r.created.issues, 9);
+  assert.equal(r.created.issues, 10);
 });
