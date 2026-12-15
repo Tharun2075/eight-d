@@ -44,7 +44,6 @@ export function SimilarCard({ base }) {
           </div>
         </div>
       ))}
-      {res && <p className="ed-muted">Source: {res.source === 'teamwork-graph' ? 'Teamwork Graph' : 'Jira links and Confluence search'}.</p>}
     </section>
   );
 }

@@ -54,3 +54,16 @@ test('seed: the BR-4417 past case gets a root-cause page labelled br-4417', () =
   assert.deepEqual(pg.labels.slice(0, 2), ['root-cause', 'br-4417']);
   assert.match(pg.body, /Part family BR-4417/);
 });
+
+test('Rovo action: the live Rovo input shape (issueKey + context) for SQ-9 returns SQ-10 with its root-cause page', async () => {
+  const { keyFrom } = await import('../src/index.js');
+  const sq9 = issue(9, 'SQ-9', 'SQ', 'Burr on BR-4417 lot L2240', ['BR-4417', 'eightd-demo'], 'Open');
+  const sq10 = issue(10, 'SQ-10', 'SQ', 'Past burr on BR-4417', ['BR-4417', 'eightd-demo', 'lot-l2240', 'machine-pr3'], 'Done');
+  const pages = [{ content: { title: 'Root cause SQ-10', _links: { webui: '/spaces/SQ/pages/10' }, metadata: { labels: { results: [{ name: 'root-cause' }] } } }, excerpt: '' }];
+  const payload = { issueKey: 'SQ-9', context: { cloudId: 'dd88985e-d553-4cef-9139-13f68cb3f533', moduleKey: 'eightd-coach', jira: { issueKey: 'SQ-9' } } };
+  const key = keyFrom(payload);
+  assert.equal(key, 'SQ-9');
+  const res = await svc.findSimilar(mockIo({ issues: [sq9, sq10], pages }), key);
+  assert.ok(res.rows.some((r) => r.key === 'SQ-10'), `rows: ${res.rows.map((r) => r.key)}`);
+  assert.equal(res.rows.find((r) => r.key === 'SQ-10').source, 'Jira/Confluence search');
+});

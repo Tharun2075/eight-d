@@ -108,3 +108,16 @@ test('manifest: connector declared, no external permissions, teamwork-graph is t
   assert.match(pkg.dependencies['@forge/teamwork-graph'], /^\^?5\./);
   assert.equal(STEPS.length, 8);
 });
+
+test('graph read: an empty graph answer falls back to Jira/Confluence search and is labelled as the fallback', async () => {
+  const open = issue(1, 'QA-1', 'QA', 'Burr on BRKT-200', ['BRKT-200'], 'Open');
+  const past = issue(2, 'QA-2', 'QA', 'Past BRKT-200 defect', ['BRKT-200']);
+  const empty = makeGraphReader(async () => ({ data: { eightd_relatedIssues: { issueSearch: { edges: [] } } } }), {});
+  for (const graph of [empty, { related: async () => [] }]) {
+    const res = await svc.findSimilar(mockIo({ issues: [open, past], pages: [], graph }), 'QA-1');
+    assert.equal(res.source, 'jira');
+    assert.equal(res.sourceLabel, 'Jira/Confluence search');
+    assert.ok(res.rows.some((r) => r.key === 'QA-2'), 'fallback rows found');
+    assert.ok(res.rows.every((r) => r.source === 'Jira/Confluence search'), `labels: ${res.rows.map((r) => r.source)}`);
+  }
+});

@@ -228,7 +228,7 @@ export async function draftProblemStatement(payload) {
 }
 
 // Work item key from the action input, or from the Jira page the user has open (payload.context).
-const keyFrom = (payload) => payload?.issueKey || payload?.context?.jira?.issueKey;
+export const keyFrom = (payload) => payload?.issueKey || payload?.context?.jira?.issueKey;
 const NEED_KEY = { error: 'Give a Jira work item key, for example QA-12.' };
 
 // Rovo actions below are read-only (actionVerb GET, see PITFALLS 14). Writes happen only when a

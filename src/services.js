@@ -66,17 +66,15 @@ async function rootCausesFor(io, issues) {
 // same part family / labels plus the work item's own issue links.
 async function candidates(io, issue) {
   const families = partFamilies(issue);
-  let source = 'jira';
   let keys = null;
   if (io.graph && families.length) {
     try {
       keys = await io.graph.related(families);
-      source = 'teamwork-graph';
     } catch { keys = null; }
   }
   if (keys?.length) {
     // Keys from the graph are re-read through Jira as the user, so permissions still apply.
-    return { source, issues: await searchJql(io, `key in (${keys.map(jqlString).join(', ')})`) };
+    return { source: 'teamwork-graph', issues: await searchJql(io, `key in (${keys.map(jqlString).join(', ')})`) };
   }
   const jql = buildSimilarJql(issue);
   const found = jql ? await searchJql(io, jql) : [];
