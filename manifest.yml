@@ -186,8 +186,10 @@ permissions:
     - read:label:confluence
     - write:label:confluence
     - storage:app
+    # Connector ingest needs all three object scopes; without delete, setObjects answers 401 'scope does not match' (PITFALLS 38).
     - write:object:jira
     - read:object:jira
+    - delete:object:jira
 app:
   runtime:
     name: nodejs24.x
