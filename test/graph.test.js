@@ -42,7 +42,10 @@ test('graph push: batches of 100 with the connection id', async () => {
   assert.equal(BATCH, 100);
   assert.deepEqual(c.sent.map((b) => b.n), [100, 100, 50]);
   assert.ok(c.sent.every((b) => b.connectionId === 'conn-1'));
-  assert.deepEqual([r.sent, r.batches, r.rejected.length], [250, 3, 0]);
+  assert.deepEqual([r.sent, r.batches, r.accepted, r.rejected.length, r.errors.length], [250, 3, 250, 0, 0]);
+  const bad = { setObjects: async () => ({ success: false, error: 'Forbidden', originalError: { status: 403 } }) };
+  const b = await pushObjects(bad, objs.slice(0, 5), 'conn-1');
+  assert.deepEqual([b.sent, b.accepted, b.errors], [5, 0, [{ status: 403, error: 'Forbidden' }]]);
 });
 
 test('graph sync: on by default, status only with TG_STATUS_PUBLIC, TG_ENABLED=false pushes nothing, no client skips', async () => {

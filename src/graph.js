@@ -92,13 +92,17 @@ export function statusObject(record, baseUrl = '') {
 }
 
 export async function pushObjects(client, objects, connectionId) {
-  const out = { sent: 0, batches: 0, rejected: [] };
+  const out = { sent: 0, batches: 0, accepted: 0, rejected: [], errors: [] };
   for (let i = 0; i < objects.length; i += BATCH) {
     const batch = objects.slice(i, i + BATCH);
     const res = await client.setObjects({ objects: batch, connectionId });
     out.batches += 1;
     out.sent += batch.length;
+    const acc = res?.results?.accepted;
+    out.accepted += Array.isArray(acc) ? acc.length : Number(acc) || 0;
     out.rejected.push(...(res?.results?.rejected ?? []));
+    // A failed call must not read as "sent N, rejected none" (fix8).
+    if (res?.success === false) out.errors.push({ status: res?.originalError?.status, error: String(res?.error ?? 'failed') });
   }
   return out;
 }
