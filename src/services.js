@@ -10,7 +10,7 @@
 //   baseUrl: 'https://site.atlassian.net'
 // }
 import { normalize, storageKey, reducer } from './lib/eightd.js';
-import { buildSimilarJql, buildRootCauseCql, rankSimilar, normalizePages, partFamilies, jqlString } from './lib/similar.js';
+import { buildSimilarJql, buildRootCauseCql, rankSimilar, normalizePages, jqlString } from './lib/similar.js';
 import { scaffoldFiveWhy } from './lib/fivewhy.js';
 import { correctiveActionDrafts, buildIssuePayload, buildLinkPayload } from './lib/actions.js';
 import { buildReport } from './lib/report.js';
@@ -62,20 +62,9 @@ async function rootCausesFor(io, issues) {
   return out;
 }
 
-// Candidate work items: the Jira GraphQL search first (when present), then the Jira fallback: JQL on the
-// same part family / labels plus the work item's own issue links.
+// Candidate work items: JQL on the same part family / labels plus the work item's own issue links.
+// No graph read first: jira.issueSearch is closed to app clients (PITFALLS 37).
 async function candidates(io, issue) {
-  const families = partFamilies(issue);
-  let keys = null;
-  if (io.graph && families.length) {
-    try {
-      keys = await io.graph.related(families);
-    } catch { keys = null; }
-  }
-  if (keys?.length) {
-    // Keys from the GraphQL search are re-read through Jira as the user, so permissions still apply.
-    return { source: 'jira-graphql', issues: await searchJql(io, `key in (${keys.map(jqlString).join(', ')})`) };
-  }
   const jql = buildSimilarJql(issue);
   const found = jql ? await searchJql(io, jql) : [];
   const linked = (issue.fields?.issuelinks ?? []).map((l) => l.inwardIssue ?? l.outwardIssue).filter(Boolean);
@@ -83,9 +72,8 @@ async function candidates(io, issue) {
   return { source: 'jira', issues: [...found, ...linked.filter((l) => !seen.has(l.key))] };
 }
 
-// Shown on every similar-case row so the reader knows which search found it.
-// The GraphQL rows come from jira.issueSearch, not Teamwork Graph, so they never say Teamwork Graph.
-export const SOURCE_LABELS = { 'jira-graphql': 'Jira GraphQL search', jira: 'Jira/Confluence search' };
+// Shown on every similar-case row so the reader knows which search found it (never Teamwork Graph).
+export const SOURCE_LABELS = { jira: 'Jira/Confluence search' };
 
 // Confluence answers 403 "illegal request passed to XP-Search" when the app is installed on the
 // site's Jira but not its Confluence (PITFALLS 38); say so instead of returning an empty list.

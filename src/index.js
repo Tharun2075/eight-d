@@ -4,7 +4,7 @@ import ResolverModule from '@forge/resolver';
 import api, { route, assumeTrustedRoute } from '@forge/api';
 import { kvs, WhereConditions } from '@forge/kvs';
 import * as svc from './services.js';
-import { syncConnector, makeGraphReader, graphCheck, cloudIdOf } from './graph.js';
+import { syncConnector, graphCheck } from './graph.js';
 import {
   normalize, reducer, storageKey, isSafetyRelated, draft5W2H, SAFETY_MESSAGE,
 } from './lib/eightd.js';
@@ -151,8 +151,7 @@ async function copyStale(records) {
 // MCP tools run in the Confluence installation, whose app storage holds no 8Ds.
 const inConfluence = (context) => String(context?.installContext ?? '').includes(':confluence:');
 
-// cloudId: the Jira GraphQL search needs it (PITFALLS 37); resolvers pass it without the context.
-async function makeIo(context, cloudId = cloudIdOf(context)) {
+async function makeIo(context) {
   const mirrored = inConfluence(context);
   const io = {
     jira: (m, p, b) => call('jira', m, p, b),
@@ -176,33 +175,21 @@ async function makeIo(context, cloudId = cloudIdOf(context)) {
         return out;
       },
     },
-    graph: await graphReader(cloudId),
     baseUrl: await siteUrl(),
     graphSync: async () => syncAll(await kvs.get(CONNECTION_KEY)),
   };
   return io;
 }
 
-// Jira GraphQL search as the user; null (TG_ENABLED=false or no cloudId) means "use the Jira fallback".
-async function graphReader(cloudId) {
-  return makeGraphReader(async (query, variables) => {
-    const res = await api.asUser().requestGraph(query, variables);
-    if (!res.ok) throw new Error(`Jira GraphQL search returned ${res.status}`);
-    const body = await res.json();
-    console.log(`graph answer: cloudId=${variables?.cloudId} keys=${body?.data?.eightd_relatedIssues?.issueSearch?.edges?.length ?? 0} errors=${body?.errors?.length ?? 0}${body?.errors?.length ? ` first=${String(body.errors[0].message).slice(0, 200)}` : ''}`);
-    return body;
-  }, undefined, cloudId);
-}
-
-resolver.define('findSimilar', async ({ payload, context }) => svc.findSimilar(await makeIo(undefined, cloudIdOf(context)), (await issueOf(context, payload)).key));
-resolver.define('scaffoldFiveWhy', async ({ payload, context }) => svc.scaffoldWhy(await makeIo(undefined, cloudIdOf(context)), (await issueOf(context, payload)).key));
+resolver.define('findSimilar', async ({ payload, context }) => svc.findSimilar(await makeIo(), (await issueOf(context, payload)).key));
+resolver.define('scaffoldFiveWhy', async ({ payload, context }) => svc.scaffoldWhy(await makeIo(), (await issueOf(context, payload)).key));
 resolver.define('saveFiveWhy', async ({ payload, context }) => {
   const { id, key } = await issueOf(context, payload);
   return { state: await svc.saveFiveWhy(await makeIo(), id, key, String(payload?.text ?? '')) };
 });
-resolver.define('previewCorrectiveActions', async ({ payload, context }) => svc.previewCorrectiveActions(await makeIo(undefined, cloudIdOf(context)), (await issueOf(context, payload)).key));
-resolver.define('createCorrectiveActions', async ({ payload, context }) => svc.createCorrectiveActions(await makeIo(undefined, cloudIdOf(context)), (await issueOf(context, payload)).key));
-resolver.define('previewReport', async ({ payload, context }) => svc.previewReport(await makeIo(undefined, cloudIdOf(context)), (await issueOf(context, payload)).key));
+resolver.define('previewCorrectiveActions', async ({ payload, context }) => svc.previewCorrectiveActions(await makeIo(), (await issueOf(context, payload)).key));
+resolver.define('createCorrectiveActions', async ({ payload, context }) => svc.createCorrectiveActions(await makeIo(), (await issueOf(context, payload)).key));
+resolver.define('previewReport', async ({ payload, context }) => svc.previewReport(await makeIo(), (await issueOf(context, payload)).key));
 resolver.define('listSpaces', async () => {
   const io = await makeIo();
   // No type filter: sites made from a template have 'onboarding' or 'collaboration' spaces, not 'global'.
@@ -217,7 +204,7 @@ resolver.define('graphCheck', async () => {
 });
 resolver.define('graphSync', async () => svc.graphSync(await makeIo()));
 resolver.define('seedDemo', async ({ payload }) => svc.seedDemo(await makeIo(), { projectKey: payload?.projectKey, spaceId: payload?.spaceId }));
-resolver.define('generateReport', async ({ payload, context }) => svc.generateReport(await makeIo(undefined, cloudIdOf(context)), (await issueOf(context, payload)).key, payload?.spaceId));
+resolver.define('generateReport', async ({ payload, context }) => svc.generateReport(await makeIo(), (await issueOf(context, payload)).key, payload?.spaceId));
 
 export const handler = resolver.getDefinitions();
 

@@ -3,12 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initialState, reducer, STEPS } from '../src/lib/eightd.js';
 import {
-  buildQualityObject, referenceObjects, statusObject, pushObjects, syncConnector, makeGraphReader, loadClient, tgEnabled, labelOf, BATCH, graphCheck, CHECK_ID,
+  buildQualityObject, referenceObjects, statusObject, pushObjects, syncConnector, loadClient, tgEnabled, labelOf, BATCH, graphCheck, CHECK_ID,
 } from '../src/graph.js';
 import * as svc from '../src/services.js';
 import { mockIo, issue, fillGates } from './mock-io.js';
 
-const CLOUD = '11d4ec04-97d6-44e5-9aba-dc3d9d5e2ae4';
 const approve = (s, id) => reducer(fillGates(s), { type: 'approve', stepId: id, accountId: 'u1', at: '2026-11-18T00:00:00.000Z' });
 const fakeClient = () => {
   const sent = [];
@@ -78,27 +77,19 @@ test('graph check: pushes one test document, reads it back, reports raw outcome;
   assert.match((await graphCheck({ client, connectionId: '', env: {} })).skipped, /No connection/);
 });
 
-test('graph read: keys come back through Jira as the user; a failure falls back to Jira links + Confluence', async () => {
+test('no graph read: findSimilar never calls io.graph and uses Jira links + Confluence (PITFALLS 37)', async () => {
   const open = issue(1, 'QA-1', 'QA', 'Burr on BRKT-200', ['BRKT-200'], 'Open');
   const linked = issue(3, 'QA-3', 'QA', 'Linked bracket defect', ['OTHER']);
   open.fields.issuelinks = [{ outwardIssue: linked }];
   const past = issue(2, 'QA-2', 'QA', 'Past BRKT-200 defect', ['BRKT-200']);
   const pages = [{ content: { title: 'Root cause QA-2', _links: { webui: '/spaces/QA/pages/1' }, metadata: { labels: { results: [{ name: 'root-cause' }] } } }, excerpt: '' }];
-  const issues = [open, past, linked];
-
-  const ok = makeGraphReader(async () => ({ data: { eightd_relatedIssues: { issueSearch: { edges: [{ node: { key: 'QA-2' } }] } } } }), {}, CLOUD);
-  const viaGraph = await svc.findSimilar(mockIo({ issues, pages, graph: ok }), 'QA-1');
-  assert.equal(viaGraph.source, 'jira-graphql');
-  assert.deepEqual(viaGraph.rows.map((r) => r.key), ['QA-2']);
-
-  for (const bad of [async () => { throw new Error('403'); }, async () => ({ errors: [{ message: 'not allowlisted' }] }), async () => ({ data: {} })]) {
-    const io = mockIo({ issues, pages, graph: makeGraphReader(bad, {}, CLOUD) });
-    const res = await svc.findSimilar(io, 'QA-1');
-    assert.equal(res.source, 'jira');
-    assert.ok(res.rows.some((r) => r.key === 'QA-3'), 'issue link used');
-    assert.ok(io.calls.some((c) => c.product === 'confluence' && c.path.includes('cql=')), 'Confluence search used');
-  }
-  assert.equal(makeGraphReader(async () => ({}), { TG_ENABLED: 'false' }), null);
+  let graphCalls = 0;
+  const io = mockIo({ issues: [open, past, linked], pages, graph: { related: async () => { graphCalls += 1; return ['QA-2']; } } });
+  const res = await svc.findSimilar(io, 'QA-1');
+  assert.equal(graphCalls, 0);
+  assert.equal(res.source, 'jira');
+  assert.ok(res.rows.some((r) => r.key === 'QA-3'), 'issue link used');
+  assert.ok(io.calls.some((c) => c.product === 'confluence' && c.path.includes('cql=')), 'Confluence search used');
 });
 
 test('manifest: connector declared, no external permissions, teamwork-graph is the real dependency', () => {
@@ -110,15 +101,3 @@ test('manifest: connector declared, no external permissions, teamwork-graph is t
   assert.equal(STEPS.length, 8);
 });
 
-test('graph read: an empty graph answer falls back to Jira/Confluence search and is labelled as the fallback', async () => {
-  const open = issue(1, 'QA-1', 'QA', 'Burr on BRKT-200', ['BRKT-200'], 'Open');
-  const past = issue(2, 'QA-2', 'QA', 'Past BRKT-200 defect', ['BRKT-200']);
-  const empty = makeGraphReader(async () => ({ data: { eightd_relatedIssues: { issueSearch: { edges: [] } } } }), {}, CLOUD);
-  for (const graph of [empty, { related: async () => [] }]) {
-    const res = await svc.findSimilar(mockIo({ issues: [open, past], pages: [], graph }), 'QA-1');
-    assert.equal(res.source, 'jira');
-    assert.equal(res.sourceLabel, 'Jira/Confluence search');
-    assert.ok(res.rows.some((r) => r.key === 'QA-2'), 'fallback rows found');
-    assert.ok(res.rows.every((r) => r.source === 'Jira/Confluence search'), `labels: ${res.rows.map((r) => r.source)}`);
-  }
-});

@@ -40,7 +40,7 @@ modules:
 
         For similar cases, call findSimilarNonconformances. For each row give
         its key, summary, root cause, every citation link, and its "source"
-        label in brackets, for example [Jira GraphQL search] or [Jira/Confluence search].
+        label in brackets, for example [Jira/Confluence search].
         If the result has a "confluenceNote", show it once after the rows.
 
         Rules: use only facts from the work item and the actions' results;

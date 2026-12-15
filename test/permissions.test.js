@@ -35,11 +35,11 @@ test('restricted user: findSimilar and the 5-Why scaffold show nothing from anot
   assert.equal(leaks(await svc.scaffoldWhy(io, 'QA-1')), false);
 });
 
-test('restricted user: graph keys from another project are re-read as the user and dropped', async () => {
+test('restricted user: a graph reader on io is ignored, so its keys from another project never appear', async () => {
   const io = setup({ related: async () => ['SEC-1', 'QA-2'] });
   const res = await svc.findSimilar(io, 'QA-1');
-  assert.equal(res.source, 'jira-graphql');
-  assert.deepEqual(res.rows.map((r) => r.key), ['QA-2']);
+  assert.equal(res.source, 'jira');
+  assert.equal(leaks(res), false);
 });
 
 test('restricted user: overview list and Pareto exclude another project', async () => {
