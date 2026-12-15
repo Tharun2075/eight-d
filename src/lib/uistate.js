@@ -77,3 +77,10 @@ export function createWriter({ invoke, edits, queue = createQueue(), currentKey 
     });
   };
 }
+
+// Field error map without one field's entry; the same object when that field has no error (no re-render).
+export function withoutKey(errs, key) {
+  if (!(key in errs)) return errs;
+  const { [key]: _, ...rest } = errs;
+  return rest;
+}

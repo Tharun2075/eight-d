@@ -57,12 +57,13 @@ modules:
         - createCorrectiveActions
         - generateReport
   action:
+    # MCP tool descriptions carry the consent sentence (Atlassian bug ECO-2005): an MCP call cannot be told
+    # apart from a Rovo Chat call, so the code never catches the consent error (PITFALLS 11). Limit 255 chars.
     - key: draftProblemStatement
       name: Draft 8D problem statement (5W2H)
       function: draftProblemStatementFn
       actionVerb: GET
-      description: Reads a Jira work item and returns a 5W2H draft of the D2 problem
-        statement for a human to review and approve.
+      description: "Drafts the 5W2H D2 problem for a work item. On User consent required, say: Eight-D needs your one-time consent. Open Eight-D in Rovo Chat once (Ask Rovo, then @8D Coach, any request, and accept), then try again. This is Atlassian bug ECO-2005."
       inputs:
         issueKey:
           title: Work item key
@@ -73,17 +74,14 @@ modules:
       name: List open 8Ds
       function: listOpen8DsFn
       actionVerb: GET
-      description: Lists the 8D reports stored by Eight-D that are not yet closed (D8
-        not approved), with progress.
+      description: "Lists open 8D reports with progress. On User consent required, say: Eight-D needs your one-time consent. Open Eight-D in Rovo Chat once (Ask Rovo, then @8D Coach, any request, and accept), then try again. This is Atlassian bug ECO-2005."
     # The four actions below are read-only previews (actionVerb GET, PITFALLS 14). Creating work
     # items or publishing the report happens only when a human presses the button in the 8D panel.
     - key: findSimilarNonconformances
       name: Find similar nonconformances
       function: similarFn
       actionVerb: GET
-      description: Finds up to 3 past work items with the same part family or labels,
-        with their approved root causes and citations (Jira links and Confluence
-        root-cause pages the user can see).
+      description: "Finds 3 similar past items with root causes. On User consent required, say: Eight-D needs your one-time consent. Open Eight-D in Rovo Chat once (Ask Rovo, then @8D Coach, any request, and accept), then try again. This is Atlassian bug ECO-2005."
       inputs:
         issueKey:
           title: Work item key
@@ -94,9 +92,7 @@ modules:
       name: Scaffold a 5-Why chain
       function: fiveWhyFn
       actionVerb: GET
-      description: Returns a draft 5-Why chain whose candidate answers come from
-        similar past root causes. A human picks each answer and approves D4 in
-        the 8D panel.
+      description: "Drafts a 5-Why chain from past root causes. On User consent required, say: Eight-D needs your one-time consent. Open Eight-D in Rovo Chat once (Ask Rovo, then @8D Coach, any request, and accept), then try again. This is Atlassian bug ECO-2005."
       inputs:
         issueKey:
           title: Work item key
@@ -107,9 +103,7 @@ modules:
       name: Preview corrective actions
       function: correctiveActionsFn
       actionVerb: GET
-      description: Lists the corrective action work items (summary, owner, due date)
-        that would be created from the approved D5 and D6 text. Creation needs a
-        human click in the 8D panel.
+      description: "Previews corrective actions from D5 and D6. On User consent required, say: Eight-D needs your one-time consent. Open Eight-D in Rovo Chat once (Ask Rovo, then @8D Coach, any request, and accept), then try again. This is Atlassian bug ECO-2005."
       inputs:
         issueKey:
           title: Work item key
@@ -120,9 +114,7 @@ modules:
       name: Preview customer 8D report
       function: reportFn
       actionVerb: GET
-      description: Shows which approved D-steps would go into the customer 8D report
-        page in Confluence. Publishing needs a human click at D8 in the 8D
-        panel.
+      description: "Previews the customer 8D report, read-only. On User consent required, say: Eight-D needs your one-time consent. Open Eight-D in Rovo Chat once (Ask Rovo, then @8D Coach, any request, and accept), then try again. This is Atlassian bug ECO-2005."
       inputs:
         issueKey:
           title: Work item key

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appIdFromContext, fullPagePath, createEdits, createQueue, createWriter } from '../src/lib/uistate.js';
+import { appIdFromContext, fullPagePath, createEdits, createQueue, createWriter, withoutKey } from '../src/lib/uistate.js';
 import { normalize, reducer } from '../src/lib/eightd.js';
 
 const ENV = '63eab3b5-4b16-49d5-937e-5f96f8a929b6';
@@ -94,4 +94,31 @@ test('(e) a reply for the issue the user has left is dropped', async () => {
   assert.deepEqual(shown, []);
   await write('getState');
   assert.deepEqual(shown, ['SQ-10']);
+});
+
+test('(fix5 b) the issue-switch load waits behind an earlier write', async () => {
+  const order = [];
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const invoke = async (name) => {
+    order.push(`start ${name}`);
+    if (name === 'dispatch') await gate;
+    order.push(`end ${name}`);
+    return { state: { issueKey: 'SQ-9', steps: {} } };
+  };
+  const write = createWriter({ invoke, edits: createEdits(), currentKey: () => 'SQ-9' });
+  const save = write('dispatch', { action: { type: 'setField', stepId: 'D1', field: 'roles', value: 'QE lead' } });
+  const load = write('getState', { issueKey: 'SQ-9' }); // Workspace useEffect on issue switch
+  await Promise.resolve();
+  assert.deepEqual(order, ['start dispatch']);
+  release();
+  await Promise.all([save, load]);
+  assert.deepEqual(order, ['start dispatch', 'end dispatch', 'start getState', 'end getState']);
+});
+
+test('(fix5 c) typing in a box clears only that box\'s "Not saved" message', () => {
+  const errs = { 'D2.what': 'Not saved: network', 'D2.where': 'Not saved: network' };
+  assert.deepEqual(withoutKey(errs, 'D2.what'), { 'D2.where': 'Not saved: network' });
+  assert.equal(withoutKey(errs, 'D3.actions'), errs); // nothing to clear: same object, no re-render
+  assert.deepEqual(errs, { 'D2.what': 'Not saved: network', 'D2.where': 'Not saved: network' }); // input untouched
 });

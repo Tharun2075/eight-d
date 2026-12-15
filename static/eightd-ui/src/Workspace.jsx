@@ -9,7 +9,7 @@ import SectionMessage from '@atlaskit/section-message';
 import { SimilarCard, FiveWhyCard, CorrectiveActionsCard, ReportCard } from './Assist.jsx';
 import { Loading, ErrorMsg, Saved, ContainmentClock } from './ui.jsx';
 import { STEPS, progress, currentStep, gateProblems, SAFETY_MESSAGE } from '../../../src/lib/eightd.js';
-import { createEdits, createWriter } from '../../../src/lib/uistate.js';
+import { createEdits, createWriter, withoutKey } from '../../../src/lib/uistate.js';
 import { GateMessage, IsIsNotEditor, CausesEditor, VerificationEditor, LookAcrossEditor } from './Structured.jsx';
 
 const LABELS = {
@@ -39,8 +39,10 @@ export default function Workspace({ issueKey, onSummary }) {
 
   useEffect(() => {
     edits.clear(); setFieldErrors({});
-    invoke('getState', base).then((r) => {
-      setState(r.state); setSafety(r.safety); setActive(currentStep(r.state) ?? 'D8');
+    // Through `write`, so this load waits behind earlier writes and a reply for a left issue is dropped.
+    write('getState', base).then((r) => {
+      if (!r) return;
+      setSafety(r.safety); setActive(currentStep(r.state) ?? 'D8');
       onSummary?.(r.summary ?? '');
     }).catch((e) => setError(e.message));
   }, [issueKey]);
@@ -53,9 +55,9 @@ export default function Workspace({ issueKey, onSummary }) {
     try {
       if (!(await write(name, payload))) return; // reply for an issue the user has left
       setSavedAt(new Date().toISOString());
-      if (f) setFieldErrors(({ [f]: _, ...rest }) => rest);
+      if (f) setFieldErrors((errs) => withoutKey(errs, f));
     } catch (e) {
-      // A failed field save shows on its box; the box goes back to the stored text (the edit is released).
+      // A failed field save shows on its box; the box keeps the typed text until the next server reply (the edit is released).
       if (f) setFieldErrors((errs) => ({ ...errs, [f]: `Not saved: ${e.message}` })); else setError(e.message);
     } finally { if (lock) setBusy(false); }
   };
@@ -69,7 +71,11 @@ export default function Workspace({ issueKey, onSummary }) {
   const step = STEPS.find((s) => s.id === active);
   const data = state.steps[active];
   const approved = Boolean(data.approvedBy);
-  const setLocal = (f, v) => { edits.type(active, f, v); setState((s) => edits.overlay(s)); };
+  // Typing again clears that box's "Not saved" message; the next blur saves it again.
+  const setLocal = (f, v) => {
+    edits.type(active, f, v); setState((s) => edits.overlay(s));
+    setFieldErrors((errs) => withoutKey(errs, `${active}.${f}`));
+  };
 
   return (
     <div className="ed-wrap">
