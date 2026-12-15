@@ -1,5 +1,17 @@
 # Eight-D: 8D problem solving for Jira
 
+## Try it in 5 steps
+
+1. Install the judge copy (App ID `5748cc80-19d9-4290-8f02-0ca6e14d585d`) with the install link on the
+   Devpost page: pick your site, press Install. Jira and Confluence both say "Installation successful".
+2. Create any Jira project, for example key `SQ` (a new site has none).
+3. Apps > 8D Overview, type the key, press **Load demo data** once: "Demo ready: 9 work items ...".
+4. Open SQ-9 > app icon under the title > **8D**: "Open: D7 Prevent recurrence", "6 of 8 steps approved".
+5. Your own text: create a work item whose description has lines such as "Where found: customer line 3"
+   and "How many: 40 brackets", open its 8D panel, D2, press **Draft with 8D Coach**, edit, Approve.
+
+Tests: `npm test` runs 87 unit tests, 87 pass. Latest output: [docs/test-output.txt](docs/test-output.txt).
+
 Eight-D helps a quality team work through an 8D (eight disciplines) report on a
 Jira work item: D1 team, D2 problem (5W2H), D3 containment, D4 root cause,
 D5 corrective actions, D6 implement and validate, D7 prevent recurrence, D8 close.
@@ -17,13 +29,44 @@ Parts:
   objects are visible site-wide. Similar-case search reads the graph as the user and falls back
   to Jira links plus Confluence search when the graph is off, empty or fails.
 
+## Manifest modules
+
+| Module | Key | What it is |
+|---|---|---|
+| `jira:issuePanel` | `eightd-issue-panel` | 8D panel on each work item (Custom UI) |
+| `jira:globalPage` | `eightd-overview` | 8D Overview: open 8Ds, late flags, root-cause Pareto |
+| `rovo:agent` | `eightd-coach` | 8D Coach agent |
+| `action` (x6) | `draftProblemStatement`, `listOpen8Ds`, `findSimilarNonconformances`, `scaffoldFiveWhy`, `createCorrectiveActions`, `generateReport` | Read-only Rovo actions (the last two are previews) |
+| `rovo:mcp` | `eightd-mcp` | The same 6 tools for outside AI clients |
+| `graph:connector` | `eightd-quality-objects` | Teamwork Graph: part, machine, supplier-lot objects |
+
+## D1 to D8 walkthrough (demo data)
+
+The D2 draft is rule-based, not a language model: labelled lines ("Where found: ...") first, then simple
+text patterns; anything not found stays "unknown - please fill in". Each step is approved in order by a
+signed-in person.
+
+- **D1 Team:** name the team and the champion; Approve.
+- **D2 Problem:** press **Draft with 8D Coach** for a 5W2H draft (What, Where, When, Who, Why, How,
+  How many); fill the unknowns; Approve.
+- **D3 Containment:** record parts held and sorted; the panel shows the 24-hour clock (SQ-9: "Met 20 h").
+- **D4 Root cause:** Rovo 8D Coach scaffolds a 5-Why from the problem and from approved root causes of
+  similar past cases (each match cites its Jira key and Confluence root-cause pages); the team edits it.
+- **D5 Corrective actions:** list actions; after Approve, **Create corrective actions** makes linked Jira
+  work items (safe to press twice). Before Approve the button stays disabled.
+- **D6 Implement and validate:** record the before/after evidence; Approve.
+- **D7 Prevent recurrence:** other dies or lines, FMEA and control-plan updates; Approve.
+- **D8 Close and customer report:** on the D8 tab pick a Confluence space and press
+  **Generate customer report**. The page holds only the approved steps, each stamped with its approval
+  date, and later runs update the same page.
+
 ## Install
 
 Needs Node 22+, the Forge CLI (`npm i -g @forge/cli`) and an Atlassian developer account.
 
 1. `npm install` and `npm --prefix static/eightd-ui install`
 2. `npm run build` (builds the Custom UI into `static/eightd-ui/build`)
-3. `npm test` (unit tests for the step reducer and the safety check)
+3. `npm test` (87 unit tests; latest output in `docs/test-output.txt`)
 4. `forge register` (replaces the placeholder `app.id` in `manifest.yml`)
 5. `forge lint`, then `forge deploy` and `forge install --product jira`
 
