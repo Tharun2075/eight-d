@@ -1,0 +1,6 @@
+text: n=50 mean=0.66/7 median=1.0 min=0 max=2 dist={0: 19, 1: 29, 2: 2}
+  per field: what=0/50, where=0/50, when=0/50, who=2/50, why=30/50, how=1/50, howMany=0/50
+jira: n=50 mean=2.66/7 median=3.0 min=2 max=4 dist={2: 19, 3: 29, 4: 2}
+  per field: what=50/50, where=0/50, when=50/50, who=2/50, why=30/50, how=1/50, howMany=0/50
+why fills triggered only by recall/warranty/held/scrap words: 17 of 30
+median text_filled=1.0; median words=118.0; candidates=29; PICK odino=11724829 words=119 text_filled=1 jira_filled=3

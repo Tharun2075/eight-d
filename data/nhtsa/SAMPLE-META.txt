@@ -1,0 +1,6 @@
+seed=20261218
+n=50
+filter=LDATE (date received by NHTSA) in 2026; one row per ODINO (complaint id), components merged
+pool_size=77483
+python=3.15.2
+method=random.Random(seed).sample(sorted(odino_list), n)

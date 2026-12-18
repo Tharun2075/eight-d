@@ -5,10 +5,12 @@
 1. Install the judge copy (App ID `5748cc80-19d9-4290-8f02-0ca6e14d585d`) with the install link on the
    Devpost page: pick your site, press Install. Jira and Confluence both say "Installation successful".
 2. Create any Jira project, for example key `SQ` (a new site has none).
-3. Apps > 8D Overview, type the key, press **Load demo data** once: "Demo ready: 9 work items ...".
+3. Apps > 8D Overview, type the key, press **Load demo data** once: "Demo ready: 10 work items and 7 root-cause pages added ...".
 4. Open SQ-9 > app icon under the title > **8D**: "Open: D7 Prevent recurrence", "6 of 8 steps approved".
 5. Your own text: create a work item whose description has lines such as "Where found: customer line 3"
    and "How many: 40 brackets", open its 8D panel, D2, press **Draft with 8D Coach**, edit, Approve.
+
+Real data: on real public NHTSA complaints (n=50, fixed-seed random sample), the D2 draft fills 0.66 of 7 fields from the text alone (2.66 of 7 with the Jira summary and creation date); the rest stay "unknown" and are named. Method, data and misses: [data/nhtsa/FILLRATE.md](data/nhtsa/FILLRATE.md).
 
 Tests: `npm test` runs 87 unit tests, 87 pass. Latest output: [docs/test-output.txt](docs/test-output.txt).
 
@@ -107,7 +109,7 @@ Eight-D is an assistant. It never decides anything on its own:
   (Jira and Confluence both say "Installation successful").
 - **Project:** a new site has no Jira project; create any one (for example key `SQ`).
 - **Demo data:** Apps > 8D Overview, type the project key, press **Load demo data** once.
-  You see "Demo ready: 9 work items ..." and the overview lists SQ-7, SQ-8 and SQ-9 as open.
+  You see "Demo ready: 10 work items and 7 root-cause pages added ..." (0 pages if no Confluence space is picked) and the overview lists SQ-7, SQ-8 and SQ-9 as open.
 - **Panel:** open SQ-9, press the app icon under the title, then **8D**: "Open: D7 Prevent
   recurrence", "6 of 8 steps approved".
 - **Rovo (if your site has Rovo):** Ask Rovo > 8D Coach > "Draft the D2 problem statement for

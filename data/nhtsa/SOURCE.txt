@@ -1,0 +1,9 @@
+url=https://static.nhtsa.gov/odi/ffdd/cmpl/COMPLAINTS_RECEIVED_2025-2026.zip
+sha256=2cc80d0319c2e7ca048f763c08dacebb67b04d7f5532f3a8ccd56479d4a25e7a
+bytes=47235256
+server_last_modified=Fri, 18 Dec 2026 09:28:32 GMT (NHTSA republishes daily; a later download has a different sha256, rerun on this copy)
+downloaded_at=2026-12-18T10:42:17Z
+layout=https://static.nhtsa.gov/odi/ffdd/cmpl/CMPL.txt sha256=84585b4ded99b0c45abc4a5dc86f85332ba0a6969d2d7d9b1247f10fc53e8f45
+licence=US government work (NHTSA ODI public complaints flat file), public domain; consumer text redacted by NHTSA
+rerun=python3 -I sample.py raw/COMPLAINTS_RECEIVED_2025-2026.zip && node run.mjs && python3 -I stats.py && node seedcheck.mjs
+parser=../../src/lib/eightd.js draft5W2H, imported unchanged (sha256 173b0f6af113e17e261727a86014776c19d59205c98ebf5b20ad4c13f1d28631)

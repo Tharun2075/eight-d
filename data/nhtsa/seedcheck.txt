@@ -1,0 +1,1 @@
+seed (synthetic, description only): n=10 per-case=6,6,6,6,6,6,6,6,6,6 mean=6.00/7

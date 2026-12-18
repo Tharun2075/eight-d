@@ -1,0 +1,22 @@
+PICK for the live capture (row 1): NHTSA complaint ODINO 11724829
+Rule (not hand-picked): among the 29 sampled complaints whose text-mode fill equals the sample median (1 of 7), the one whose word count (119) is closest to the sample median word count (118); ties -> lowest ODINO. Code: stats.py. Sample: seed 20261218, SAMPLE-META.txt.
+NHTSA record: FORD FUSION 2011, component STEERING, failure date 20260311, received by NHTSA 20260317, state NY, crash N, fire N, injured 0, deaths 0.
+Public check (run 2026-12-18, found, filed 03/17/2026): https://api.nhtsa.gov/complaints/complaintsByVehicle?make=FORD&model=FUSION&modelYear=2011 -> odiNumber 11724829. Licence: US government public-domain data.
+
+== Jira work item to create (paste exactly) ==
+Summary: FORD FUSION 2011: STEERING
+Description (one paragraph, paste as is, do not add lines; an extra labelled line would change the draft):
+Vehicle: Ford Fusion 2011 Component: Steering Mileage: 169600   Description: While driving, the steering suddenly became very heavy and difficult to turn. The steering wheel feels stiff, and in some situations the wheels do not respond properly when turning the wheel.  The issue appears related to a worn or failing rack and pinion steering system. This creates a dangerous situation where the vehicle is difficult to control, especially at low speeds or when making turns.  This problem increases the risk of losing control of the vehicle and could lead to an accident. There was no warning before the issue occurred.  The vehicle has not been involved in any accident prior to this issue. This appears to be a mechanical failure.
+
+On screen caption (video, not in Jira): "Real public NHTSA complaint 11724829 (US public domain), picked as typical, not best."
+
+== Expected D2 draft (run.mjs, jira mode, shipped draft5W2H) ==
+What (defect): FORD FUSION 2011: STEERING
+Where found: unknown - please fill in
+When found: Reported <creation date of the new item>
+Who detected it: unknown - please fill in
+Why it matters (impact): This problem increases the risk of losing control of the vehicle and could lead to an accident
+How detected: unknown - please fill in
+How many: unknown - please fill in
+Filled from the complaint text itself: Why it matters (1 of 7, = sample median). Filled by Jira fallback: What (summary), When (creation date of the work item, NOT the failure date 2026-03-11).
+Left unknown and named for the human: Where found, Who detected it, How detected, How many. In Rovo chat, 8D Coach should ask for exactly these four ("Please add: ...").
