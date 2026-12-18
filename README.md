@@ -4,11 +4,15 @@
 
 1. Install the judge copy (App ID `5748cc80-19d9-4290-8f02-0ca6e14d585d`) with the install link on the
    Devpost page: pick your site, press Install. Jira and Confluence both say "Installation successful".
+   If Jira says "Installation failed", press Install again.
 2. Create any Jira project, for example key `SQ` (a new site has none).
-3. Apps > 8D Overview, type the key, press **Load demo data** once: "Demo ready: 10 work items and 7 root-cause pages added ...".
-4. Open SQ-9 > app icon under the title > **8D**: "Open: D7 Prevent recurrence", "6 of 8 steps approved".
+3. Apps > 8D Overview, type the key, press **Load demo data** once: "Demo ready: 10 work items" (SQ-1 ... SQ-10),
+   plus 7 root-cause pages if you pick a Confluence space (0 if not). Then reload the page; SQ-7, SQ-8 and SQ-9 show as open.
+4. Open SQ-9 > app icon under the title > **8D**: "Open: D7 Prevent recurrence", "6 of 8 steps approved", "Met · 20 h".
 5. Your own text: create a work item whose description has lines such as "Where found: customer line 3"
-   and "How many: 40 brackets", open its 8D panel, D2, press **Draft with 8D Coach**, edit, Approve.
+   and "How many: 40 brackets". Open the 8D panel, press **Open full 8D**, approve D1 (type any team names,
+   press **Approve D1**), go to D2, press **Draft with 8D Coach**, edit, press **Approve D2**.
+   You see "2 of 8 steps approved (25%)". Approve D2 stays grey until D1 is approved.
 
 Real data: on real public NHTSA complaints (n=50, fixed-seed random sample), the D2 draft fills 0.66 of 7 fields from the text alone (2.66 of 7 with the Jira summary and creation date); the rest stay "unknown" and are named. Method, data and misses: [data/nhtsa/FILLRATE.md](data/nhtsa/FILLRATE.md).
 
@@ -108,12 +112,15 @@ Eight-D is an assistant. It never decides anything on its own:
 ## For judges
 
 - **Install:** use the judge install link on the Devpost page: Get app, pick your site, Install
-  (Jira and Confluence both say "Installation successful").
+  (Jira and Confluence both say "Installation successful"). If Jira says "Installation failed", press Install again.
 - **Project:** a new site has no Jira project; create any one (for example key `SQ`).
 - **Demo data:** Apps > 8D Overview, type the project key, press **Load demo data** once.
-  You see "Demo ready: 10 work items and 7 root-cause pages added ..." (0 pages if no Confluence space is picked) and the overview lists SQ-7, SQ-8 and SQ-9 as open.
+  You see "Demo ready: 10 work items" (SQ-1 ... SQ-10), plus 7 root-cause pages if you pick a Confluence space (0 if not).
+  Then reload the page; SQ-7, SQ-8 and SQ-9 show as open.
 - **Panel:** open SQ-9, press the app icon under the title, then **8D**: "Open: D7 Prevent
-  recurrence", "6 of 8 steps approved".
+  recurrence", "6 of 8 steps approved", "Met · 20 h".
+- **Your own text:** open the 8D panel of a new work item, press **Open full 8D**, approve D1 (any team
+  names, **Approve D1**), go to D2, press **Draft with 8D Coach**, edit, press **Approve D2**.
 - **Rovo (if your site has Rovo):** Ask Rovo > 8D Coach > "Draft the D2 problem statement for
   this work item".
 - **MCP (any client with remote MCP + OAuth):** in admin.atlassian.com > your site > Site settings >
@@ -121,6 +128,8 @@ Eight-D is an assistant. It never decides anything on its own:
   "Enable tools" under "Expose tools to MCP-compatible apps". Add the server
   `https://mcp.atlassian.com/forge/<appId>` (the App ID is on the Devpost page), for example
   `claude mcp add --transport http eightd <url>` in Claude Code, sign in, pick your site, Accept.
+  Before you ask, run Eight-D once in Rovo Chat first (Ask Rovo > 8D Coach, any request): this records
+  your consent (Atlassian bug ECO-2005, https://jira.atlassian.com/browse/ECO-2005).
   Ask "draft the problem statement for SQ-9" or "list open 8Ds". If the list is empty, open
   Apps > 8D Overview in Jira once and ask again.
 - **Video (3:35):** https://youtu.be/Rm6OFwfckMs
