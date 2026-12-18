@@ -28,8 +28,9 @@ Parts:
   customer report preview. Read-only; writes need a human click in the panel.
 - **Teamwork Graph connector** (`TG_ENABLED`, on unless set to `false`): pushes part, machine and
   supplier-lot objects; 8D status objects only with `TG_STATUS_PUBLIC=true`, because connector
-  objects are visible site-wide. Similar-case search reads the graph as the user and falls back
-  to Jira links plus Confluence search when the graph is off, empty or fails.
+  objects are visible site-wide. The app only writes to Teamwork Graph; it never reads or searches
+  it (Atlassian answers that graph search "is not allowed to be called by third party oauth
+  clients"), so similar cases come only from Jira and Confluence search (JQL and CQL) and say so.
 
 ## Manifest modules
 
@@ -101,7 +102,8 @@ Eight-D is an assistant. It never decides anything on its own:
 - **Scopes:** `read:jira-work`, `write:jira-work` (corrective-action work items),
   `read:jira-user`, `search:confluence`, `read:space:confluence`, `read/write:page:confluence`
   (customer report), `read/write:label:confluence` (root-cause pages), `storage:app`, and
-  `read/write:object:jira` for the Teamwork Graph connector.
+  `write:object:jira`, `read:object:jira` and `delete:object:jira` for the Teamwork Graph connector
+  (writing objects needs all three).
 
 ## For judges
 
@@ -121,7 +123,7 @@ Eight-D is an assistant. It never decides anything on its own:
   `claude mcp add --transport http eightd <url>` in Claude Code, sign in, pick your site, Accept.
   Ask "draft the problem statement for SQ-9" or "list open 8Ds". If the list is empty, open
   Apps > 8D Overview in Jira once and ask again.
-- **Video:** https://youtu.be/lwNvFQvmqxk
+- **Video (3:35):** https://youtu.be/Rm6OFwfckMs
 
 All demo data is synthetic.
 
